@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Echo Dot 3 — A 2026 Network Traffic Snapshot</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c232c; --ink:#e6edf3;
+    --muted:#9aa7b4; --line:#2a323c; --accent:#58a6ff; --green:#3fb950;
+    --amber:#d29922; --red:#f85149; --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:820px;margin:0 auto;padding:0 20px 80px}
+  header{padding:60px 0 28px;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .kicker{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:16px}
+  h1{font-size:34px;line-height:1.2;margin:0 0 14px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:17px;margin:0}
+  .meta{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px}
+  .tag{font:600 12px/1 var(--mono);background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:7px 10px;border-radius:6px}
+  h2{font-size:22px;margin:46px 0 14px;letter-spacing:-.01em}
+  h3{font-size:16px;margin:28px 0 8px;color:var(--ink)}
+  p{margin:0 0 16px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);
+    padding:16px 18px;border-radius:8px;margin:20px 0;color:var(--muted);font-size:15px}
+  .note strong{color:var(--ink)}
+  .note.ok{border-left-color:var(--green)}
+  .note.stop{border-left-color:var(--red)}
+  code{font-family:var(--mono);font-size:.88em;background:var(--panel2);border:1px solid var(--line);
+    padding:1px 6px;border-radius:5px;color:#c9d6e2}
+  pre{background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow-x:auto;
+    font-family:var(--mono);font-size:13.5px;line-height:1.55;color:#c9d6e2;margin:18px 0}
+  pre .c{color:var(--muted)}
+  pre .g{color:var(--green)}
+  table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14.5px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font:600 12px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  td code{font-size:.85em}
+  .enc{color:var(--amber);font:600 11px/1 var(--mono)}
+  .clr{color:var(--red);font:600 11px/1 var(--mono)}
+  ul{margin:0 0 16px;padding-left:22px}
+  li{margin:6px 0}
+  .steps{counter-reset:s;list-style:none;padding:0}
+  .steps li{counter-increment:s;position:relative;padding:4px 0 4px 40px;margin:10px 0}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:26px;height:26px;
+    background:var(--panel);border:1px solid var(--line);border-radius:50%;color:var(--accent);
+    font:600 13px/26px var(--mono);text-align:center}
+  footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+  .hr{height:1px;background:var(--line);border:0;margin:40px 0}
+  .lead{font-size:18px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">Hardware Teardown · Traffic Analysis</div>
+  <h1>Amazon Echo Dot (3rd Gen): a 2026 network-traffic snapshot</h1>
+  <p class="sub">What a current-firmware Echo Dot actually talks to on the wire — captured, mapped, and measured against the outdated writeups still floating around from 2017.</p>
+  <div class="meta">
+    <span class="tag">Echo Dot 3rd Gen · C78MP8</span>
+    <span class="tag">MediaTek MT8516B</span>
+    <span class="tag">Fire OS (Android 7.1.2)</span>
+    <span class="tag">Dec 2026</span>
+  </div>
+</header>
+
+<p class="lead">This is a traffic-analysis writeup, not a vulnerability disclosure. No security flaw was found, nothing was broken, and no code was run on the device. It is a clean, reproducible snapshot of how a 2026-firmware Echo Dot behaves on the network — useful mainly because almost every public Echo teardown predates the move to encrypted updates.</p>
+
+<div class="note"><strong>Scope &amp; honesty.</strong> Everything here was captured from a single consumer device the author owns, on their own network. Device-identifying values (serial/DSN and full MAC) are redacted. This is "here is what it does," not "here is how to break it."</div>
+<div class="note"><strong>AI disclosure.</strong> This document was drafted with the assistance of an AI model (Anthropic's Claude). The investigation, the packet captures, and all measurements were performed and verified by the author; the AI was used to organize the findings and write the prose. Review it as AI-assisted writing.</div>
+
+<h2>The device under test</h2>
+<p>An Amazon Echo Dot (3rd generation), model <code>C78MP8</code>, running a firmware build current as of December 2026. The silicon and OS are well documented from prior teardowns:</p>
+<ul>
+  <li><strong>SoC:</strong> MediaTek MT8516B — a 64-bit quad-core ARM Cortex-A35 designed for voice-assistant devices.</li>
+  <li><strong>Storage:</strong> 8&nbsp;GB Samsung eMMC, holding two copies of the system (A/B).</li>
+  <li><strong>OS:</strong> Fire OS, a customized Android 7.1.2 (Nougat). System partition is <code>ext4</code>, unencrypted but integrity-protected by dm-verity.</li>
+  <li><strong>Debug:</strong> USB and UART exposed as test points on the PCB; bootloader is locked.</li>
+</ul>
+
+<h2>Method</h2>
+<p>The goal was to see every flow the device originates. A switched Wi-Fi network hides one client's traffic from another, so the device was funneled through a machine acting as its gateway:</p>
+<ol class="steps">
+  <li>A Windows PC took internet over <strong>Ethernet</strong> from the home router (a Telmex ZTE ZXHN F670L, GPON).</li>
+  <li>Windows <strong>Mobile Hotspot</strong> re-shared that connection over Wi-Fi, creating a virtual adapter at <code>192.168.137.1</code>.</li>
+  <li>The Echo was re-joined to that hotspot, so <em>all</em> of its traffic now transited the PC.</li>
+  <li>Wireshark captured on the virtual adapter with a MAC-scoped filter: <code>ether host dc:54:d7:xx:xx:xx</code> (Amazon Technologies OUI).</li>
+</ol>
+<p>This yields a full, device-isolated capture without touching the hardware — and it survives the device's DHCP lease changing, because the filter keys on the MAC rather than the IP.</p>
+
+<h2>Finding 1 — The DHCP handshake leaks a hardware fingerprint</h2>
+<p>Before any encryption is set up, the very first broadcast — the DHCP Discover — carries a vendor/class string in cleartext that fingerprints the device:</p>
+<pre><span class="c"># DHCP Discover, client &rarr; broadcast (cleartext)</span>
+Src MAC: dc:54:d7:xx:xx:xx  <span class="c">(AmazonTechno, redacted)</span>
+Vendor:  <span class="g">dhcpc d-6.8.2 : Linux-4.4.22+ : armv7l : MT8...</span></pre>
+<p>From a single unencrypted packet you learn the kernel (<code>Linux 4.4.22</code>), the CPU architecture (<code>armv7l</code>), and the MediaTek SoC family — no teardown required. A minor leak, but a real one, and it is emitted on every network join.</p>
+
+<h2>Finding 2 — The 2026 endpoint map (and it is all TLS)</h2>
+<p>Over a normal session plus a forced update check, the device contacted the hosts below. With one category of exception, every flow is TLS 1.2 — the destination (via SNI) is visible, the content is not.</p>
+<table>
+  <thead><tr><th>Host (SNI / DNS)</th><th>Purpose</th><th>Transport</th></tr></thead>
+  <tbody>
+    <tr><td><code>softwareupdates.amazon.com</code></td><td>OTA firmware / update check</td><td><span class="enc">TLS 1.2</span></td></tr>
+    <tr><td><code>avs-alexa-14-na.amazon.com</code></td><td>Alexa Voice Service (voice backend)</td><td><span class="enc">TLS 1.2</span></td></tr>
+    <tr><td><code>api.amazon.com</code></td><td>Account / device API, auth</td><td><span class="enc">TLS 1.2</span></td></tr>
+    <tr><td><code>todo-ta-g7g.amazon.com</code></td><td>Device "todo" / message queue</td><td><span class="enc">TLS 1.2</span></td></tr>
+    <tr><td><code>us-east-1.prod.sip-edge.amc.amazon.dev</code></td><td>SIP edge — calling / drop-in</td><td><span class="enc">TLS 1.2</span></td></tr>
+    <tr><td><code>checkip.amazonaws.com</code></td><td>Public-IP lookup</td><td><span class="enc">TLS 1.2</span></td></tr>
+    <tr><td><code>acsechocaptiveportal.com</code></td><td>Captive-portal / connectivity check</td><td><span class="clr">HTTP</span></td></tr>
+    <tr><td><code>cloudfront.web.&hellip;diagnostic.networking.aws.dev</code></td><td>Connectivity diagnostic beacons</td><td><span class="clr">HTTP</span></td></tr>
+  </tbody>
+</table>
+<p>A single long-lived TLS connection (to an AWS-hosted push endpoint) carried the bulk of the bytes — the always-on channel that lets the cloud reach the device.</p>
+
+<h2>Finding 3 — OTA updates are HTTPS now; the classic intercept is dead</h2>
+<p>This is the part worth correcting in the record. Well-known 2017–2018 writeups describe pulling the Echo's firmware <code>.bin</code> straight off the wire, because updates were then served over <strong>plain HTTP</strong>. On current firmware that no longer holds.</p>
+<p>Issuing "check for software updates" produced a DNS lookup and a TLS handshake to <code>softwareupdates.amazon.com</code> — and nothing in cleartext. No HTTP, no <code>.bin</code>, no manifest in the clear. An unauthenticated request to the same host from a browser returns a generic error:</p>
+<pre><span class="c"># curl -i https://softwareupdates.amazon.com/</span>
+HTTP/1.1 <span class="g">403 Forbidden</span>
+Server: Server
+x-amz-rid: <span class="c">[redacted]</span>
+Strict-Transport-Security: max-age=47474747; includeSubDomains; preload
+<span class="c">&lt;title&gt;Website Temporarily Unavailable&lt;/title&gt;</span></pre>
+<p>The server is real and answers, but it only serves firmware to a request bearing the device's signed parameters (serial, current version, token) — which live inside the TLS session you cannot read. TLS, plus certificate pinning, plus per-device signing, closes the network route to the firmware image entirely.</p>
+
+<h2>Finding 4 — The only cleartext is telemetry</h2>
+<p>Everything readable on the wire was connectivity plumbing, not content:</p>
+<pre><span class="c"># the complete set of cleartext HTTP requests observed</span>
+GET  /generate_204                   Host: acsechocaptiveportal.com
+GET  /&lt;uuid&gt;?measurement=http200     Host: &hellip;diagnostic.networking.aws.dev
+POST /&lt;uuid&gt;?measurement=http204     Host: &hellip;diagnostic.networking.aws.dev</pre>
+<p>These are "is there internet?" probes and connectivity-quality beacons. They leak no personal data, but they are the only windows left open; everything with substance is sealed inside TLS.</p>
+
+<h2>Why you can't just swap the OS</h2>
+<p>A reasonable follow-up: if the system is unencrypted <code>ext4</code>, can you dump it, modify it, and run your own OS? Reading is one thing; <em>running</em> unsigned code is another, and the device is built to refuse it.</p>
+<div class="note stop"><strong>The wall is in silicon.</strong> The bootloader is locked and <code>fastboot flashing unlock</code> is unavailable. MediaTek Secure Boot means the SoC only executes code signed by Amazon's key; an unsigned or modified image fails verification and will not boot. dm-verity catches tampering with the system partition. You can read the flash (via eMMC); you cannot make it boot something else.</div>
+<p>This is why no public project has put Linux or a custom OS on the Echo Dot 3. Researchers have dumped the flash, but all of them hit the locked bootloader when trying to execute their own code. It is a deliberate design outcome, not an unsolved puzzle.</p>
+
+<h2>Takeaways</h2>
+<ul>
+  <li>A 2026-firmware Echo Dot is <strong>network-opaque</strong>: you can enumerate who it talks to, but not what it says.</li>
+  <li>The <strong>OTA path is now HTTPS</strong> with pinning and per-device signing — the old HTTP firmware-intercept technique is obsolete.</li>
+  <li>The one cleartext surface is <strong>connectivity telemetry</strong>, which carries no user content.</li>
+  <li>The device is a <strong>closed appliance</strong> by design; "change the OS" is not reachable through software or the network.</li>
+  <li>If the goal is a private, open voice assistant, the realistic path is <strong>purpose-built open hardware</strong> (e.g. a Home Assistant voice satellite), not repurposing the Echo — which still makes a fine Bluetooth speaker.</li>
+</ul>
+
+<footer>
+  <p>Reproducible with Wireshark on any OS. Captured from a single owned device; serial and MAC redacted. Hardware facts (SoC, OS, flash, locked bootloader) corroborated by prior public teardowns and academic work on the Echo Dot 3rd Gen.</p>
+  <p><strong>Not affiliated with, or endorsed by, Amazon.</strong> "Amazon", "Echo", "Alexa" and "Fire OS" are trademarks of Amazon.com, Inc. This document is independent analysis of a device the author owns.</p>
+</footer>
+</div>
+</body>
+</html>
